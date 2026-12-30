@@ -56,7 +56,7 @@ export default function LiveBoard() {
   const [groupIndex, setGroupIndex] = useState(0);
   const [autoRotate, setAutoRotate] = useState(true);
   const [rotationPaused, setRotationPaused] = useState(false);
-  const touchStartRef = useRef<number | null>(null);
+  const touchStartRef = useRef<{ x: number; y: number } | null>(null);
   const refreshRef = useRef<(() => void) | null>(null);
   const t = (tc: string, en: string) => language === "tc" ? tc : en;
   const selected = station ? findStation(station) : undefined;
@@ -87,7 +87,10 @@ export default function LiveBoard() {
   }, []);
 
   useEffect(() => {
-    const tick = () => setNowPerf(performance.now());
+    if (!station) return;
+    const tick = () => {
+      if (document.visibilityState === "visible") setNowPerf(performance.now());
+    };
     tick();
     const timer = window.setInterval(tick, 1_000);
     document.addEventListener("visibilitychange", tick);
@@ -95,7 +98,7 @@ export default function LiveBoard() {
       window.clearInterval(timer);
       document.removeEventListener("visibilitychange", tick);
     };
-  }, []);
+  }, [station]);
 
   useEffect(() => {
     document.documentElement.lang = language === "tc" ? "zh-Hant" : "en";
@@ -132,7 +135,7 @@ export default function LiveBoard() {
       controller = requestController;
       timeout = setTimeout(() => {
         timedOut = true;
-        controller?.abort();
+        requestController.abort();
       }, 10_000);
       setRefreshing(true);
       const requestOne = async (item: typeof requested[number]) => {
@@ -186,12 +189,15 @@ export default function LiveBoard() {
       }
     };
     const requestRefresh = () => { void fetchData(); };
+    const onPoll = () => {
+      if (document.visibilityState === "visible") requestRefresh();
+    };
     const onVisible = () => {
       if (document.visibilityState === "visible") requestRefresh();
     };
     refreshRef.current = requestRefresh;
     requestRefresh();
-    const poll = window.setInterval(requestRefresh, 10_000);
+    const poll = window.setInterval(onPoll, 10_000);
     document.addEventListener("visibilitychange", onVisible);
     return () => {
       disposed = true;
@@ -219,7 +225,7 @@ export default function LiveBoard() {
   const failure = displayedStates.find((state) => state.failure)?.failure;
   const waiting = !verifiedCount && !failure && refreshing;
   const statusText = verified
-    ? refreshing ? t("實時數據 · 更新中", "Live data · refreshing") : t("實時數據已連接", "Live feed connected")
+    ? t("實時數據已連接", "Live feed connected")
     : verifiedCount ? t("部分路綫資料已驗證", "Some lines verified")
     : waiting ? t("正在連接官方數據", "Connecting to official data")
       : t("即時數據未能驗證", "Live data unavailable");
@@ -386,25 +392,42 @@ export default function LiveBoard() {
           </>}
           <div className="interchange-viewport" role="region" aria-label={t("車站到站屏", "Station arrival displays")}
             onMouseEnter={() => setRotationPaused(true)} onMouseLeave={() => setRotationPaused(false)}
-            onTouchStart={(event) => { touchStartRef.current = event.touches[0]?.clientX ?? null; setRotationPaused(true); }}
+            onFocus={() => setRotationPaused(true)}
+            onBlur={(event) => {
+              if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setRotationPaused(false);
+            }}
+            onTouchStart={(event) => {
+              const touch = event.touches[0];
+              touchStartRef.current = touch ? { x: touch.clientX, y: touch.clientY } : null;
+              setRotationPaused(true);
+            }}
             onTouchEnd={(event) => {
-              const end = event.changedTouches[0]?.clientX;
-              if (touchStartRef.current !== null && end !== undefined && displayGroups.length > 1 && Math.abs(end - touchStartRef.current) > 55) {
-                setGroupIndex((index) => (index + (end < touchStartRef.current! ? 1 : -1) + displayGroups.length) % displayGroups.length);
-                setAutoRotate(false);
+              const touch = event.changedTouches[0];
+              const start = touchStartRef.current;
+              if (start !== null && touch && displayGroups.length > 1) {
+                const dx = touch.clientX - start.x;
+                const dy = touch.clientY - start.y;
+                if (Math.abs(dx) > 55 && Math.abs(dx) > Math.abs(dy)) {
+                  setGroupIndex((index) => (index + (dx < 0 ? 1 : -1) + displayGroups.length) % displayGroups.length);
+                  setAutoRotate(false);
+                }
               }
+              touchStartRef.current = null;
+              setRotationPaused(false);
+            }}
+            onTouchCancel={() => {
               touchStartRef.current = null;
               setRotationPaused(false);
             }}>
             <div className="interchange-track" style={{ transform: `translateX(-${groupIndex * 100}%)` }}>
-              {displayGroups.map((group, index) => <section key={group.id} className="interchange-slide" aria-hidden={index !== groupIndex}>
+              {displayGroups.map((group, index) => <section key={group.id} className="interchange-slide" aria-hidden={index !== groupIndex} inert={index !== groupIndex}>
                 {group.stations.length > 1 && <div className="interchange-caption"><strong>{stationName(group)}</strong><span>{language === "tc" ? group.descriptionTc : group.descriptionEn}</span></div>}
                 <div className={`interchange-boards${group.stations.length > 1 ? " multi-line-boards" : ""}`}>{group.stations.map(renderBoard)}</div>
               </section>)}
             </div>
           </div>
           <div className="board-meta">
-            <span className="live-pill" role="status" aria-live="polite"><i className={`status-dot${verified ? " live" : waiting ? " loading" : " error"}`} aria-hidden="true" />{statusText}</span>
+            <span className="live-pill" role="status" aria-live="polite"><i className={`status-dot${verified ? " live" : waiting ? " loading" : " error"}`} aria-hidden="true" />{statusText}{verified && refreshing ? <span aria-hidden="true">{t(" · 更新中", " · refreshing")}</span> : null}</span>
             <span className="source-clock"><span className="meta-label">{t("官方資料每 10 秒更新 · 倒計時每秒計算", "Official feed every 10s · countdown updated every second")}</span></span>
           </div>
           <details className="data-note">

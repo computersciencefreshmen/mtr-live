@@ -41,7 +41,7 @@ button:focus-visible, a:focus-visible, select:focus-visible, summary:focus-visib
 .brand-caption { display: block; margin-top: 4px; color: var(--muted); font-size: 10px; line-height: 1.5; }
 .header-tools { display: flex; align-items: center; justify-content: flex-end; gap: 16px; }
 .lang-switch { display: inline-flex; padding: 4px; border: 1px solid #e6e2dc80; border-radius: 16px; background: #f5f1ec; }
-.lang-switch button { padding: 7px 10px; border: 0; border-radius: 12px; background: transparent; color: var(--muted); font-size: 12px; line-height: 1.25; }
+.lang-switch button { min-width: 38px; min-height: 38px; padding: 7px 10px; border: 0; border-radius: 12px; background: transparent; color: var(--muted); font-size: 12px; line-height: 1.25; }
 .lang-switch button.active, .lang-switch button[aria-pressed="true"] { background: #fff; color: var(--ink); font-weight: 550; box-shadow: 0 2px 6px #1c1c1a0b; }
 .live-pill { display: inline-flex; align-items: center; gap: 7px; color: #585b55; font-size: 12px; white-space: nowrap; }
 .status-dot { display: inline-block; width: 7px; height: 7px; flex: 0 0 auto; border-radius: 50%; background: #a8863c; }
@@ -95,7 +95,7 @@ button:focus-visible, a:focus-visible, select:focus-visible, summary:focus-visib
 .network-line h3::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--line-color, #7b8c74); }
 .network-line > strong { display: block; margin-bottom: 11px; color: var(--ink-soft); font-size: 14px; font-weight: 550; }
 .network-line > p { margin: 0 0 10px; color: var(--muted); font-size: 11px; }
-.network-line button { display: inline-flex; align-items: center; min-height: 31px; margin: 3px 4px 3px 0; padding: 7px 9px; border: 1px solid #e6e5df; border-radius: 12px; background: #fff; color: #565a52; font-size: 11px; line-height: 1.4; }
+.network-line button { display: inline-flex; align-items: center; min-height: 36px; margin: 3px 4px 3px 0; padding: 7px 9px; border: 1px solid #e6e5df; border-radius: 12px; background: #fff; color: #565a52; font-size: 11px; line-height: 1.4; }
 .network-line button:hover { border-color: #c8d3c2; background: #f3f7f0; }
 
 /* Alternate station-list presentation. */
@@ -121,7 +121,7 @@ button:focus-visible, a:focus-visible, select:focus-visible, summary:focus-visib
 .station-title h1 { margin: 13px 0 5px; color: var(--ink); font-family: var(--font-display); font-size: clamp(29px, 4vw, 37px); font-weight: 400; line-height: 1.2; letter-spacing: -.025em; }
 .station-title p { margin: 0; color: var(--muted); font-size: 14px; line-height: 1.6; }
 .station-actions { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 9px; }
-.station-select, .back-button, .refresh { min-height: 39px; padding: 9px 12px; border: 1px solid #dedbd4; border-radius: 13px; background: #ffffffc7; color: #595e54; font-size: 12px; line-height: 1.5; }
+.station-select, .back-button, .refresh { min-height: 44px; padding: 9px 12px; border: 1px solid #dedbd4; border-radius: 13px; background: #ffffffc7; color: #595e54; font-size: 12px; line-height: 1.5; }
 .station-actions .station-select { display: inline-flex; align-items: center; max-width: none; gap: 8px; }
 .station-select select { min-width: 0; max-width: 165px; padding: 0; border: 0; border-radius: 0; background: transparent; color: var(--ink-soft); font-size: inherit; }
 .back-button { background: transparent; }
@@ -214,7 +214,7 @@ button:focus-visible, a:focus-visible, select:focus-visible, summary:focus-visib
   .brand-wordmark { font-size: 19px; }
   .brand-caption { max-width: 162px; font-size: 9px; }
   .lang-switch { padding: 3px; border-radius: 14px; }
-  .lang-switch button { padding: 6px 7px; border-radius: 12px; font-size: 11px; }
+  .lang-switch button { min-width: 36px; min-height: 36px; padding: 6px 7px; border-radius: 12px; font-size: 11px; }
   .station-picker { margin-top: 21px; }
   .home-hero { padding: 14px 4px 27px; }
   .home-hero .line-label { margin-bottom: 15px; font-size: 11px; }
@@ -236,7 +236,7 @@ button:focus-visible, a:focus-visible, select:focus-visible, summary:focus-visib
   .station-names strong { font-size: 19px; }
   .station-names small { font-size: 12px; }
   .station-arrow { font-size: 20px; }
-  .station-select, .back-button, .refresh { min-height: 37px; padding: 8px 10px; font-size: 11px; }
+  .station-select, .back-button, .refresh { min-height: 44px; padding: 8px 10px; font-size: 11px; }
   .station-select select { max-width: 140px; }
   .station-actions { gap: 7px; }
   .board-head { min-height: 73px; padding: 13px 12px; gap: 10px; }

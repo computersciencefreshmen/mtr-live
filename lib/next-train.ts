@@ -11,7 +11,12 @@ const RESPONSE_HEADERS = {
 
 export function parseHongKongTime(value: unknown): number {
   if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/.test(value)) return NaN;
-  return Date.parse(value.replace(" ", "T") + "+08:00");
+  const normalized = value.replace(" ", "T");
+  const epoch = Date.parse(normalized + "+08:00");
+  if (!Number.isFinite(epoch)) return NaN;
+  // Round-trip in Hong Kong time so nonexistent calendar dates or 24:00 never roll over.
+  const actual = new Date(epoch + 8 * 60 * 60 * 1_000).toISOString().slice(0, 19);
+  return actual === normalized ? epoch : NaN;
 }
 
 function failure(code: string, message: string, status: number, official?: unknown): Response {
@@ -24,11 +29,13 @@ function failure(code: string, message: string, status: number, official?: unkno
 // Fetches only the public, fixed-origin MTR endpoint; there is no alternate feed.
 export async function getNextTrain(request: Request): Promise<Response> {
   const query = new URL(request.url).searchParams;
-  const station = (query.get("sta") ?? "OCP").toUpperCase();
-  const line = (query.get("line") ?? "SIL").toUpperCase();
-  if (!findStation(`${line}-${station}`)) {
+  const rawStation = (query.get("sta") ?? "OCP").trim().toUpperCase();
+  const rawLine = (query.get("line") ?? "SIL").trim().toUpperCase();
+  const entry = findStation(`${rawLine}-${rawStation}`);
+  if (!entry) {
     return failure("INVALID_STATION", "Select a station supported by the official MTR Next Train API.", 400);
   }
+  const { line, code: station } = entry;
   const endpoint = new URL(OFFICIAL_API);
   endpoint.search = new URLSearchParams({ line, sta: station, lang: "TC" }).toString();
   const started = Date.now();
@@ -49,13 +56,18 @@ export async function getNextTrain(request: Request): Promise<Response> {
     if (!json || typeof json !== "object" || Array.isArray(json)) {
       return failure("INVALID_RESPONSE", "The official feed did not return a schedule.", 502);
     }
-    if (String(json.status) !== "1") {
+    if (json.status !== 1 && json.status !== "1") {
       return failure("OFFICIAL_SERVICE_ALERT", String(json.message ?? "MTR schedule temporarily unavailable."), 503,
         { status: json.status, message: json.message, url: json.url });
     }
     const record = json.data?.[`${line}-${station}`];
     if (!record || typeof record !== "object" || Array.isArray(record)) {
       return failure("MISSING_STATION_DATA", "The official feed has no data for this station.", 502);
+    }
+    for (const direction of ["UP", "DOWN"] as const) {
+      if (record[direction] !== undefined && !Array.isArray(record[direction])) {
+        return failure("INVALID_RESPONSE", "The official feed returned an invalid train list.", 502);
+      }
     }
     // Station timestamp is authoritative when present: fresh outer metadata must
     // never conceal an old station record. Dummy `ttnt`/`valid` are unused.

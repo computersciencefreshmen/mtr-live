@@ -202,12 +202,15 @@ export function isLineCode(value: string): value is LineCode {
 
 /** Validates the actual line/station pair, rather than either code in isolation. */
 export function findStation(key: string): Station | undefined {
-  return STATION_BY_KEY[key.trim().toUpperCase()];
+  const normalized = key.trim().toUpperCase();
+  return Object.prototype.hasOwnProperty.call(STATION_BY_KEY, normalized) ? STATION_BY_KEY[normalized] : undefined;
 }
 
 export function getStationName(code: string): { nameTc: string; nameEn: string } {
   const normalized = code.trim().toUpperCase();
-  return STATION_NAMES[normalized as StationCode] ?? { nameTc: normalized, nameEn: normalized };
+  return Object.prototype.hasOwnProperty.call(STATION_NAMES, normalized)
+    ? STATION_NAMES[normalized as StationCode]
+    : { nameTc: normalized, nameEn: normalized };
 }
 
 export function stationsForLine(line: LineCode): Station[] {
