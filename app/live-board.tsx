@@ -55,7 +55,11 @@ export default function LiveBoard() {
   const [nowPerf, setNowPerf] = useState(0);
   const [groupIndex, setGroupIndex] = useState(0);
   const [autoRotate, setAutoRotate] = useState(true);
-  const [rotationPaused, setRotationPaused] = useState(false);
+  const [pauseReasons, setPauseReasons] = useState({ hover: false, focus: false, touch: false });
+  const rotationPaused = pauseReasons.hover || pauseReasons.focus || pauseReasons.touch;
+  const setPauseReason = (reason: "hover" | "focus" | "touch", active: boolean) => {
+    setPauseReasons((previous) => previous[reason] === active ? previous : { ...previous, [reason]: active });
+  };
   const touchStartRef = useRef<{ x: number; y: number } | null>(null);
   const refreshRef = useRef<(() => void) | null>(null);
   const t = (tc: string, en: string) => language === "tc" ? tc : en;
@@ -73,6 +77,7 @@ export default function LiveBoard() {
       setFailures({});
       setRefreshing(!!selected);
       setGroupIndex(0);
+      setPauseReasons({ hover: false, focus: false, touch: false });
       setStation(selected?.key ?? null);
     };
     readStation();
@@ -150,7 +155,7 @@ export default function LiveBoard() {
           const json = raw as NextTrainResponse;
           if (disposed) return;
           reason = "service";
-          if (String(json.status) !== "1") throw new Error("Official service unavailable");
+          if (json.status !== 1 && json.status !== "1") throw new Error("Official service unavailable");
           const record = json.data?.[item.key] as StationRecord | undefined;
           if (!record || typeof record !== "object" || Array.isArray(record)) throw new Error("No station record");
           reason = "source";
@@ -247,6 +252,7 @@ export default function LiveBoard() {
     setFailures({});
     setRefreshing(selected !== null);
     setGroupIndex(0);
+    setPauseReasons({ hover: false, focus: false, touch: false });
     setStation(selected);
     const url = new URL(window.location.href);
     const next = selected ? findStation(selected) : undefined;
@@ -391,15 +397,15 @@ export default function LiveBoard() {
             <div className="interchange-controls"><span>{t("左右滑動切換 · ", "Swipe to switch · ")}{autoRotate ? t("每 12 秒輪播", "rotates every 12 seconds") : t("手動切換", "manual viewing")}</span><button type="button" aria-pressed={!autoRotate} onClick={() => setAutoRotate(!autoRotate)}>{autoRotate ? t("暫停輪播", "Pause rotation") : t("自動輪播", "Auto rotate")}</button></div>
           </>}
           <div className="interchange-viewport" role="region" aria-label={t("車站到站屏", "Station arrival displays")}
-            onMouseEnter={() => setRotationPaused(true)} onMouseLeave={() => setRotationPaused(false)}
-            onFocus={() => setRotationPaused(true)}
+            onMouseEnter={() => setPauseReason("hover", true)} onMouseLeave={() => setPauseReason("hover", false)}
+            onFocus={() => setPauseReason("focus", true)}
             onBlur={(event) => {
-              if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setRotationPaused(false);
+              if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setPauseReason("focus", false);
             }}
             onTouchStart={(event) => {
               const touch = event.touches[0];
               touchStartRef.current = touch ? { x: touch.clientX, y: touch.clientY } : null;
-              setRotationPaused(true);
+              setPauseReason("touch", true);
             }}
             onTouchEnd={(event) => {
               const touch = event.changedTouches[0];
@@ -413,11 +419,11 @@ export default function LiveBoard() {
                 }
               }
               touchStartRef.current = null;
-              setRotationPaused(false);
+              setPauseReason("touch", false);
             }}
             onTouchCancel={() => {
               touchStartRef.current = null;
-              setRotationPaused(false);
+              setPauseReason("touch", false);
             }}>
             <div className="interchange-track" style={{ transform: `translateX(-${groupIndex * 100}%)` }}>
               {displayGroups.map((group, index) => <section key={group.id} className="interchange-slide" aria-hidden={index !== groupIndex} inert={index !== groupIndex}>

@@ -5,6 +5,7 @@ import { registerLibTsHooks } from "./helpers/register-ts.mjs";
 registerLibTsHooks();
 
 const { MAX_SOURCE_AGE_MS, getNextTrain, parseHongKongTime } = await import("../lib/next-train.ts");
+const nextTrainRoute = await import("../app/api/next-train/route.ts");
 
 const FIXED_NOW = Date.parse("2026-10-11T12:00:30+08:00");
 
@@ -209,4 +210,44 @@ test("getNextTrain maps upstream abort to UPSTREAM_TIMEOUT and network error to 
   assert.equal(response.status, 502);
   assertNoStoreHeaders(response);
   assert.equal((await response.json()).error.code, "UPSTREAM_TIMEOUT");
+});
+
+test("app/api/next-train route exports dynamic uncached nodejs configuration", () => {
+  assert.equal(nextTrainRoute.dynamic, "force-dynamic");
+  assert.equal(nextTrainRoute.revalidate, 0);
+  assert.equal(nextTrainRoute.runtime, "nodejs");
+  assert.equal(nextTrainRoute.maxDuration, 15);
+  assert.equal(typeof nextTrainRoute.GET, "function");
+});
+
+test("app/api/next-train GET delegates cleanly with no-store headers", async (t) => {
+  t.mock.method(Date, "now", () => FIXED_NOW);
+  const fetchMock = t.mock.method(globalThis, "fetch", async () =>
+    makeResponse({
+      status: 1,
+      isdelay: "N",
+      data: {
+        "SIL-OCP": {
+          curr_time: "2026-10-11 12:00:25",
+          UP: [{ time: "2026-10-11 12:02:00", dest: "SOH", plat: "1", timeType: "A" }],
+          DOWN: [],
+        },
+      },
+    }),
+  );
+
+  const okResponse = await nextTrainRoute.GET(new Request("http://localhost:3000/api/next-train?line=SIL&sta=OCP"));
+  assert.equal(fetchMock.mock.callCount(), 1);
+  assert.equal(okResponse.status, 200);
+  assertNoStoreHeaders(okResponse);
+  const okBody = await okResponse.json();
+  assert.equal(okBody._meta.source_time, "2026-10-11T04:00:25.000Z");
+  assert.equal(okBody._meta.fetched_at, "2026-10-11T04:00:30.000Z");
+  assert.equal(okBody._meta.source_age_ms, 5_000);
+
+  const badResponse = await nextTrainRoute.GET(new Request("http://localhost:3000/api/next-train?line=SIL&sta=HKU"));
+  assert.equal(fetchMock.mock.callCount(), 1);
+  assert.equal(badResponse.status, 400);
+  assertNoStoreHeaders(badResponse);
+  assert.equal((await badResponse.json()).error.code, "INVALID_STATION");
 });
